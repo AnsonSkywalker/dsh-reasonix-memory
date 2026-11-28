@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Reasonix 全局记忆",
+    "description": "在设置中按触发时机管理全局记忆：每轮常驻的条目写入系统提示词，其余按需召回；支持 /remember 手动记录、模型自动记录与上一轮命中标记。",
+    "detail": "docs/DETAIL.md"
+  }
+}

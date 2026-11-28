@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Reasonix global memory",
+    "description": "Manage global memories by trigger timing: always-on entries are written into the system prompt, the rest are recalled on demand. Supports /remember, automatic agent notes, and last-turn hit markers.",
+    "detail": "docs/DETAIL.md"
+  }
+}

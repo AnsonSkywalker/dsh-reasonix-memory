@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eef3fb"/>
+      <stop offset="1" stop-color="#dbe5f5"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="300" fill="url(#bg)"/>
+  <rect x="60" y="42" width="520" height="216" rx="16" fill="#ffffff" stroke="#c9d6ea" stroke-width="2"/>
+  <text x="92" y="82" font-family="sans-serif" font-size="20" fill="#25324a">Global memory</text>
+  <text x="92" y="112" font-family="sans-serif" font-size="14" fill="#5a6a83">In every turn · 2 entries</text>
+  <rect x="92" y="128" width="456" height="36" rx="8" fill="#f2f6fc"/>
+  <circle cx="112" cy="146" r="4" fill="#36a06a"/>
+  <text x="128" y="151" font-family="sans-serif" font-size="14" fill="#25324a">Commit message style</text>
+  <rect x="92" y="174" width="456" height="36" rx="8" fill="#f8fafc"/>
+  <circle cx="112" cy="192" r="4" fill="#36a06a"/>
+  <text x="128" y="197" font-family="sans-serif" font-size="14" fill="#25324a">Privacy redaction</text>
+  <text x="92" y="238" font-family="sans-serif" font-size="12" fill="#7a879c">/remember saves a memory · green dot = used last turn</text>
+</svg>

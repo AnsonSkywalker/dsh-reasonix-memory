@@ -1,0 +1,29 @@
+# Runtime products and local configuration
+*.log
+application.log
+cache/
+__pycache__/
+node_modules/
+
+# Local, machine-specific or AI guidance documents must never be committed
+*.local.md
+AGENTS.md
+AGENTS.local.md
+CLAUDE.md
+CLAUDE.local.md
+REASONIX.md
+.reasonix/
+skills/
+handoff/
+
+# Local plugin state and memory data are machine-specific
+state.json
+memories/
+.revisions/
+.archive/
+.usage.json
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.swp
