@@ -264,7 +264,13 @@ window.__ModuleLoader__.load({
     // Data store: one snapshot shared by the page and its actions.
     // ---------------------------------------------------------------------
 
-    let snapshot = null
+    // A non-null initial snapshot is required: useSyncExternalStore hands it
+    // straight to the component, which reads `state.status` on first render.
+    let snapshot = {
+      status: 'loading', memories: [], facts: [], unreadable: [],
+      config: undefined, counts: { pinned: 0, relevant: 0 },
+      recallQuery: '', recallHits: 0,
+    }
     const listeners = new Set()
     function publish(next) {
       snapshot = next
@@ -584,7 +590,7 @@ window.__ModuleLoader__.load({
     }
 
     const plugin = { inject: ['slots', 'locale'], apply }
-    plugin.__reasonixTest = { ZH, EN, formatCount }
+    plugin.__reasonixTest = { ZH, EN, formatCount, snapshot: () => store.getSnapshot() }
     return plugin
   },
 })
