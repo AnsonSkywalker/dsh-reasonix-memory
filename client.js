@@ -509,8 +509,15 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: S.button, onClick: () => setOpen(false) }, t('cancel'))))
     }
 
+    const FALLBACK_STATE = {
+      status: 'loading', memories: [], facts: [], unreadable: [],
+      config: undefined, counts: { pinned: 0, relevant: 0 },
+      recallQuery: '', recallHits: 0,
+    }
+
     function MemoryPage({ close, t }) {
-      const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+      // Defense in depth: a null snapshot must never crash the slot entry.
+      const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot) ?? FALLBACK_STATE
       const [draft, setDraft] = React.useState(null)
       const [saving, setSaving] = React.useState(false)
       let locale = 'zh'
