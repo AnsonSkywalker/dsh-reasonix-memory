@@ -3,7 +3,7 @@
  * route all go through these functions. Every write is serialized through `queue`.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -181,22 +181,6 @@ export function updateConfig(dataDir, patch) {
     mkdirSync(dataDir, { recursive: true })
     writeFileSync(join(dataDir, 'state.json'), `${JSON.stringify(config, null, 2)}\n`, 'utf8')
     return { ok: true, config, warnings, text: '已保存 / Saved' }
-  })
-}
-
-/** Import a read-only Reasonix global store by copying into the plugin store. */
-export function importMemory(dataDir, sourceDir) {
-  return serialize(() => {
-    let imported = 0
-    for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'MEMORY.md') continue
-      const target = assertInside(dataDir, entry.name)
-      if (existsSync(target)) continue
-      copyFileSync(join(sourceDir, entry.name), target)
-      imported += 1
-    }
-    rebuildIndex(dataDir)
-    return { ok: true, imported, text: `Imported ${imported} entries` }
   })
 }
 

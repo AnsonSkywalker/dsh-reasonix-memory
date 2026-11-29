@@ -13,7 +13,6 @@ import { join, resolve } from 'node:path'
 /** Loader row defaults. */
 export const ROW_DEFAULTS = {
   dataDir: '',
-  importPath: '',
 }
 
 /** User-tunable defaults, mirroring Reasonix `[memory]` values. */
@@ -61,7 +60,7 @@ export function resolveRowConfig(raw, home = process.env.DSH_HOME || '') {
   for (const key of Object.keys(raw)) {
     if (!(key in ROW_DEFAULTS)) warnings.push(`unknown config key "${key}" ignored`)
   }
-  for (const key of ['dataDir', 'importPath']) {
+  for (const key of ['dataDir']) {
     const value = raw[key]
     if (value === undefined) continue
     if (typeof value !== 'string' || value.trim() === '') {

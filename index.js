@@ -136,11 +136,6 @@ function installRoute(ctx, context) {
               case 'recover': return jsonResponse(await ops.recover(dataDir, body.path))
               case 'history': return jsonResponse(ops.history(dataDir, body.name))
               case 'config': return jsonResponse(await ops.updateConfig(dataDir, body.config ?? {}))
-              case 'import': {
-                const source = String(context.rowConfig.importPath ?? '').trim()
-                if (source === '') return jsonResponse({ ok: false, code: 'NO_SOURCE', error: 'no import path configured' })
-                return jsonResponse(await ops.importMemory(dataDir, source))
-              }
               case 'project-memory': {
                 // Guidance to write AGENTS.local.md is returned verbatim; the
                 // plugin never writes into the user's working tree.

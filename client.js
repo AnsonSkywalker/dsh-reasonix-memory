@@ -66,9 +66,13 @@ window.__ModuleLoader__.load({
       'proactiveAsk': '先问我',
       'proactiveAuto': '直接记',
       'budgetTitle': '记忆成本',
-      'pinnedBudget': '常驻预算（字符，0=不限）',
-      'recallLimit': '每轮最多召回条数',
-      'recallMax': '召回总字符上限',
+      'pinnedBudget': '常驻预算（字符）',
+      'pinnedBudgetHint': '每轮写入系统提示词的常驻记忆总字符上限；填 0 表示不限制。',
+      'recallLimit': '每轮召回条数',
+      'recallLimitHint': '自动召回一次最多注入多少条相关记忆。',
+      'recallMax': '召回字符上限',
+      'recallMaxHint': '每轮自动召回内容的总字符上限。',
+      'settingsCount': '{n} 项',
       'save': '保存设置',
       'saved': '已保存',
       'saving': '保存中…',
@@ -78,9 +82,6 @@ window.__ModuleLoader__.load({
       'actionFailed': '操作失败',
       'savedFact': '已记住',
       'unreadable': '这些记忆无法读取',
-      'import': '从 Reasonix 导入',
-      'importHint': '从配置的只读路径复制全局记忆到插件目录。',
-      'imported': '已导入 {n} 条',
       'close': '关闭',
       'colon': '：',
       'listSeparator': '、',
@@ -136,9 +137,13 @@ window.__ModuleLoader__.load({
       'proactiveAsk': 'Ask me',
       'proactiveAuto': 'Just remember',
       'budgetTitle': 'Memory cost',
-      'pinnedBudget': 'Pinned budget (chars, 0 = unlimited)',
-      'recallLimit': 'Max recalled entries per turn',
+      'pinnedBudget': 'Pinned budget (chars)',
+      'pinnedBudgetHint': 'Maximum total characters of always-on memory written into the system prompt each turn; 0 means unlimited.',
+      'recallLimit': 'Recalled entries per turn',
+      'recallLimitHint': 'Maximum number of relevant memories injected by one automatic recall.',
       'recallMax': 'Recall character budget',
+      'recallMaxHint': 'Total character budget for automatic recall in one turn.',
+      'settingsCount': '{n} settings',
       'save': 'Save settings',
       'saved': 'Saved',
       'saving': 'Saving…',
@@ -148,9 +153,6 @@ window.__ModuleLoader__.load({
       'actionFailed': 'Action failed',
       'savedFact': 'Saved',
       'unreadable': 'These memories could not be read',
-      'import': 'Import from Reasonix',
-      'importHint': 'Copy global memories from the configured read-only path into the plugin directory.',
-      'imported': 'Imported {n} entries',
       'close': 'Close',
       'colon': ': ',
       'listSeparator': ', ',
@@ -194,8 +196,13 @@ window.__ModuleLoader__.load({
       textarea: 'rxm-textarea',
       checkbox: 'rxm-checkbox',
       config: 'rxm-config',
+      configHead: 'rxm-config-head',
+      configTitle: 'rxm-config-title',
       configRow: 'rxm-config-row',
+      configText: 'rxm-config-text',
       configLabel: 'rxm-config-label',
+      configDesc: 'rxm-config-desc',
+      configControl: 'rxm-config-control',
       input: 'rxm-input',
       select: 'rxm-select',
       revisions: 'rxm-revisions',
@@ -241,11 +248,17 @@ window.__ModuleLoader__.load({
 .${S.textarea}{width:100%;box-sizing:border-box;min-height:64px;padding:8px 10px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;resize:vertical}
 .${S.textarea}:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .${S.checkbox}{accent-color:var(--dsw-alias-brand-primary)}
-.${S.config}{display:flex;flex-direction:column;gap:8px;padding:12px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md)}
-.${S.configRow}{display:flex;align-items:center;gap:12px;min-height:32px}
-.${S.configLabel}{flex:1;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.${S.input},{S.select}{width:96px;padding:4px 8px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit}
-.${S.input}:focus-visible,.${S.select}:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.${S.config}{display:flex;flex-direction:column}
+.${S.configHead}{display:flex;align-items:baseline;gap:8px;padding-bottom:6px;border-bottom:0.5px solid var(--dsw-alias-border-l2)}
+.${S.configTitle}{font-size:14px;font-weight:600;line-height:20px;color:var(--dsw-alias-label-primary)}
+.${S.configRow}{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;border-bottom:0.5px solid var(--dsw-alias-border-l2)}
+.${S.configText}{min-width:0;flex:1}
+.${S.configLabel}{display:block;font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
+.${S.configDesc}{margin-top:4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.${S.configControl}{flex:none;display:flex;align-items:center;gap:8px}
+.${S.input},{S.select}{height:28px;min-width:88px;box-sizing:border-box;padding:0 8px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;text-align:right}
+.${S.input}:focus-visible,.${S.select}:focus-visible{outline:2px solid var(--dsw-alias-focus-ring,var(--dsw-alias-brand-primary));outline-offset:1px}
+@media (max-width:767px){.${S.configRow}{gap:12px}.${S.configDesc}{display:none}}
 .${S.revisions}{display:flex;flex-direction:column;gap:4px;padding-left:12px}
 .${S.revision}{font-size:12px;color:var(--dsw-alias-label-tertiary)}
 `
@@ -425,30 +438,38 @@ window.__ModuleLoader__.load({
     }
 
     function ConfigPanel({ value, t, dirty, onChange, onSave, saving }) {
+      // Each row mirrors DSH's settings rows: title + description on the left,
+      // a right-aligned control on the right, separated by hairline borders.
+      const row = (key, label, desc, control) => h('div', { key, className: S.configRow },
+        h('div', { className: S.configText },
+          h('label', { className: S.configLabel, htmlFor: `rxm-${key}` }, t(label)),
+          h('div', { className: S.configDesc }, t(desc))),
+        h('div', { className: S.configControl }, control))
       const numbers = [
-        ['pinnedBudgetChars', 'pinnedBudget', 0, 1_000_000],
-        ['recallLimit', 'recallLimit', 1, 20],
-        ['recallMaxChars', 'recallMax', 100, 100_000],
+        ['pinnedBudgetChars', 'pinnedBudget', 'pinnedBudgetHint', 0, 1_000_000],
+        ['recallLimit', 'recallLimit', 'recallLimitHint', 1, 20],
+        ['recallMaxChars', 'recallMax', 'recallMaxHint', 100, 100_000],
       ]
       return h('div', { className: S.config },
-        h('div', { className: S.configRow },
-          h('span', { className: S.configLabel }, `${t('proactiveTitle')} — ${t('proactiveHint')}`),
+        h('div', { className: S.configHead },
+          h('b', { className: S.configTitle }, t('budgetTitle')),
+          h('span', { className: S.groupCount }, t('settingsCount', { n: numbers.length + 1 }))),
+        row('proactive', 'proactiveTitle', 'proactiveHint',
           h('select', {
-            className: S.select,
+            id: 'rxm-proactive', className: S.select,
             value: value.proactive,
-            'aria-label': t('proactiveTitle'),
             onChange: event => onChange({ proactive: event.target.value }),
           },
             h('option', { value: 'off' }, t('proactiveOff')),
             h('option', { value: 'ask' }, t('proactiveAsk')),
             h('option', { value: 'auto' }, t('proactiveAuto')))),
-        ...numbers.map(([key, label, min, max]) => h('div', { key, className: S.configRow },
-          h('label', { className: S.configLabel, htmlFor: `rxm-${key}` }, t(label)),
-          h('input', {
-            id: `rxm-${key}`, className: S.input, type: 'number', min, max,
-            value: value[key],
-            onChange: event => onChange({ [key]: Number(event.target.value) }),
-          }))),
+        ...numbers.map(([key, label, desc, min, max]) =>
+          row(key, label, desc,
+            h('input', {
+              id: `rxm-${key}`, className: S.input, type: 'number', min, max,
+              value: value[key],
+              onChange: event => onChange({ [key]: Number(event.target.value) }),
+            }))),
         h('div', { className: S.actions },
           h('button', {
             type: 'button', className: S.button, disabled: !dirty || saving,
@@ -568,12 +589,6 @@ window.__ModuleLoader__.load({
           h(Group, { title: t('pinned'), hint: t('pinnedHint'), facts: pinned, t, locale }),
           h(Group, { title: t('relevant'), hint: t('relevantHint'), facts: relevant, t, locale })),
         h('p', { className: S.note }, t('hint')),
-        h('div', { className: S.actions },
-          h('button', {
-            type: 'button', className: S.button,
-            onClick: () => void act(t, { action: 'import' }, undefined),
-          }, t('import')),
-          h('span', { className: S.note }, t('importHint'))),
         h(ConfigPanel, {
           value: config, t, dirty, saving,
           onChange: patch => setDraft(current => ({ ...(current ?? config), ...patch })),

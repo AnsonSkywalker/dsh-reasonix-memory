@@ -4,7 +4,7 @@ Reasonix-style **global memory** for DeepSeek Harness. It stores one fact per Ma
 
 ## Where things live
 
-The plugin owns its data under `<dsh-home>/reasonix-memory/global/` by default. A row-level `dataDir` can override it. The Reasonix source checkout and the existing `%APPDATA%/reasonix/memory/global/` are **read-only references**; the plugin never writes to them. An optional, explicit `importPath` copies (not moves) an old Reasonix global store into the plugin directory.
+The plugin owns its data under `<dsh-home>/reasonix-memory/global/` by default. A row-level `dataDir` can override it. The Reasonix source checkout and the existing `%APPDATA%/reasonix/memory/global/` are **read-only references**; the plugin never writes to them and offers no import action.
 
 `MEMORY.md` is a derived index, `<slug>.md` files carry frontmatter and a Markdown body, `.revisions/<id>/%09d.md` hold previous versions, `.archive/` holds forgotten facts, and `.usage.json` records uses.
 

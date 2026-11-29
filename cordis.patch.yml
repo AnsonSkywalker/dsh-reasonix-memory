@@ -1,9 +1,8 @@
 # One Host row. The Client half is declared by package.json `dsh.client`.
 # `dataDir` defaults to <dsh-home>/reasonix-memory/global; leave it empty to
-# use the default. The import path is read-only and disabled unless set.
+# use the default.
 - insert:
     - id: reasonix-memory
       name: dsh-reasonix-memory
       config:
         dataDir: ''
-        importPath: ''
