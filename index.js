@@ -29,7 +29,15 @@ function log(ctx, level, message) {
   try { ctx.logger?.[level]?.(`dsh-reasonix-memory: ${message}`) } catch { /* diagnostics never block a turn */ }
 }
 
-/** Minimal message maker; avoids importing any Harness package. */
+/**
+ * Minimal message maker; avoids importing any Harness package.
+ *
+ * `source.kind` is `plugin`, not `user`: DSH's Chat surface renders a
+ * `user`-sourced message as a real human bubble, while a `plugin` source is a
+ * `context` node labelled by `plugin` and shown as injected context. Reporting
+ * `user` here put the `<memory-recall>` block in the transcript as if the person
+ * had typed it.
+ */
 function recallMessage(text) {
   let id = ''
   try {
@@ -41,7 +49,7 @@ function recallMessage(text) {
     id,
     role: 'user',
     content: Object.freeze([{ type: 'text', text }]),
-    source: Object.freeze({ kind: 'user' }),
+    source: Object.freeze({ kind: 'plugin', plugin: 'reasonix-memory' }),
   })
 }
 
@@ -100,63 +108,137 @@ function jsonResponse(payload, status = 200) {
   })
 }
 
-/** Register the profile-wide Web route. */
+/** Largest POST body this route accepts; memory facts are a few KiB at most. */
+const MAX_BODY_BYTES = 1_000_000
+
+/** Buffer a node request body with a hard size cap. */
+async function readBody(req) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > MAX_BODY_BYTES) throw new Error('request body too large')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+/** Copy node request headers into a Fetch `Headers`. */
+function toHeaders(raw) {
+  const headers = new Headers()
+  for (const [name, value] of Object.entries(raw ?? {})) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      try { headers.append(name, item) } catch { /* invalid header name/value */ }
+    }
+  }
+  return headers
+}
+
+/** Write a Fetch `Response` back to a node response; HEAD sends no body. */
+async function writeResponse(res, response, headOnly = false) {
+  const headers = {}
+  for (const [name, value] of response.headers) headers[name] = value
+  const body = Buffer.from(await response.arrayBuffer())
+  res.writeHead(response.status, { ...headers, 'content-length': String(body.length) })
+  res.end(headOnly ? undefined : body)
+}
+
+/**
+ * Register the profile-wide Web route.
+ *
+ * A node `handler` is used rather than a Fetch-shaped `resource`: this DSH
+ * release answers every non-GET/HEAD method on a `resource` route with 405
+ * before the route body runs, which made "Add memory" (POST) fail with HTTP
+ * 405. A handler owns the full exchange, so both verbs reach the plugin.
+ */
 function installRoute(ctx, context) {
   ctx.inject(['webServer'], (scope) => {
     scope.effect(() => scope.webServer.register({
       kind: 'exact',
       path: '/dsh-reasonix/memory',
-      resource: async (request) => {
-        const connection = scope.get('connection')
-        const rejection = rejectionOf(connection, request)
-        if (rejection !== undefined) return new Response(null, { status: rejection })
-        const owner = ownerRejection(connection, request)
-        if (owner !== undefined) return new Response(null, { status: owner })
+      handler: async (req, res) => {
+        const headers = toHeaders(req.headers)
+        const method = String(req.method || 'GET').toUpperCase()
+        const target = new URL(String(req.url ?? '/'), `http://${headers.get('host') || '127.0.0.1'}`)
+        // Bodies are read lazily by `json()`, so an unauthenticated request is
+        // rejected by the Connection fence before its payload is buffered.
+        let text
+        const request = {
+          method,
+          url: target.href,
+          headers,
+          json: async () => {
+            if (text === undefined) text = (await readBody(req)).toString('utf8')
+            return JSON.parse(text)
+          },
+        }
+        let response
         try {
-          const method = String(request.method || 'GET').toUpperCase()
-          const url = new URL(request.url)
-          const dataDir = context.dataDir
-          if (method === 'GET') {
-            return jsonResponse(ops.catalog(dataDir, context.state.lastRecall))
-          }
-          if (method === 'POST') {
-            let body
-            try { body = await request.json() } catch { return jsonResponse({ ok: false, code: 'BAD_JSON', error: 'invalid JSON body' }, 400) }
-            const action = String(body?.action ?? '')
-            switch (action) {
-              case 'remember': {
-                if (body.proactive !== undefined) await ops.updateConfig(dataDir, { proactive: body.proactive })
-                return jsonResponse(await ops.remember(dataDir, body.fact ?? body, { expectRevision: body.expectRevision }))
-              }
-              case 'forget': return jsonResponse(await ops.forget(dataDir, body.name))
-              case 'pin': return jsonResponse(await ops.setActivation(dataDir, body.name, 'pinned'))
-              case 'unpin': return jsonResponse(await ops.setActivation(dataDir, body.name, 'relevant'))
-              case 'verify': return jsonResponse(await ops.verify(dataDir, body.name))
-              case 'restore': return jsonResponse(await ops.restore(dataDir, body.name, body.revision))
-              case 'recover': return jsonResponse(await ops.recover(dataDir, body.path))
-              case 'history': return jsonResponse(ops.history(dataDir, body.name))
-              case 'config': return jsonResponse(await ops.updateConfig(dataDir, body.config ?? {}))
-              case 'project-memory': {
-                // Guidance to write AGENTS.local.md is returned verbatim; the
-                // plugin never writes into the user's working tree.
-                return jsonResponse({
-                  ok: true,
-                  action: 'manual',
-                  text: `Append this fact to <workspace>/AGENTS.local.md and ensure the file is gitignored:\n\n- ${escapePromptText(String(body.text ?? ''))}\n\nDSH refreshes workspace instructions on the next first-party fs touch or new session.`,
-                })
-              }
-              default:
-                return jsonResponse({ ok: false, code: 'UNKNOWN_ACTION', error: `unknown action: ${action}` }, 400)
-            }
-          }
-          return jsonResponse({ ok: false, code: 'METHOD', error: 'use GET or POST' }, 405)
+          response = await serve(scope, context, request)
         } catch (error) {
           log(ctx, 'warn', `route failed: ${error?.message ?? error}`)
-          return jsonResponse({ ok: false, code: 'UNEXPECTED', error: String(error?.message ?? error) }, 500)
+          response = jsonResponse({ ok: false, code: 'UNEXPECTED', error: String(error?.message ?? error) }, 500)
         }
+        // Drain whatever the handler did not read: an unconsumed request stream
+        // stalls a keep-alive connection after a 405 or an auth rejection.
+        if (method !== 'GET' && method !== 'HEAD') {
+          try { await readBody(req) } catch { /* already gone or too large */ }
+        }
+        await writeResponse(res, response, method === 'HEAD')
       },
     }))
   })
+}
+
+/**
+ * Map one Fetch-shaped request to a `Response`. Shared by the HTTP handler and
+ * by any in-process caller, so authentication and actions never diverge.
+ * @param {{ get: Function }} scope - the context the route is mounted on.
+ * @param {object} context - plugin state (`dataDir`, `state.lastRecall`).
+ * @param {object} request - `method`, `url`, `headers`, and `json()`.
+ */
+async function serve(scope, context, request) {
+  const connection = scope.get('connection')
+  const rejection = rejectionOf(connection, request)
+  if (rejection !== undefined) return new Response(null, { status: rejection })
+  const owner = ownerRejection(connection, request)
+  if (owner !== undefined) return new Response(null, { status: owner })
+  const method = String(request.method || 'GET').toUpperCase()
+  const dataDir = context.dataDir
+  if (method === 'GET' || method === 'HEAD') {
+    return jsonResponse(ops.catalog(dataDir, context.state.lastRecall))
+  }
+  if (method !== 'POST') {
+    return jsonResponse({ ok: false, code: 'METHOD', error: 'use GET or POST' }, 405)
+  }
+  let body
+  try { body = await request.json() } catch { return jsonResponse({ ok: false, code: 'BAD_JSON', error: 'invalid JSON body' }, 400) }
+  const action = String(body?.action ?? '')
+  switch (action) {
+    case 'remember': {
+      if (body.proactive !== undefined) await ops.updateConfig(dataDir, { proactive: body.proactive })
+      return jsonResponse(await ops.remember(dataDir, body.fact ?? body, { expectRevision: body.expectRevision }))
+    }
+    case 'forget': return jsonResponse(await ops.forget(dataDir, body.name))
+    case 'pin': return jsonResponse(await ops.setActivation(dataDir, body.name, 'pinned'))
+    case 'unpin': return jsonResponse(await ops.setActivation(dataDir, body.name, 'relevant'))
+    case 'verify': return jsonResponse(await ops.verify(dataDir, body.name))
+    case 'restore': return jsonResponse(await ops.restore(dataDir, body.name, body.revision))
+    case 'recover': return jsonResponse(await ops.recover(dataDir, body.path))
+    case 'history': return jsonResponse(ops.history(dataDir, body.name))
+    case 'config': return jsonResponse(await ops.updateConfig(dataDir, body.config ?? {}))
+    case 'project-memory': {
+      // Guidance to write AGENTS.local.md is returned verbatim; the plugin
+      // never writes into the user's working tree.
+      return jsonResponse({
+        ok: true,
+        action: 'manual',
+        text: `Append this fact to <workspace>/AGENTS.local.md and ensure the file is gitignored:\n\n- ${escapePromptText(String(body.text ?? ''))}\n\nDSH refreshes workspace instructions on the next first-party fs touch or new session.`,
+      })
+    }
+    default:
+      return jsonResponse({ ok: false, code: 'UNKNOWN_ACTION', error: `unknown action: ${action}` }, 400)
+  }
 }
 
 /** Register global memory capabilities. */

@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -48,6 +49,49 @@ function mount(rawConfig = {}, dataDirOverride) {
   }
   apply(ctx, effective)
   return { registrations, dir }
+}
+
+/** Readable async-iterable stand-in for a node request body. */
+function bodyStream(text) {
+  const buffer = Buffer.from(text ?? '', 'utf8')
+  return {
+    [Symbol.asyncIterator]() {
+      let sent = false
+      return {
+        async next() {
+          if (sent) return { done: true, value: undefined }
+          sent = true
+          return { done: false, value: buffer }
+        },
+      }
+    },
+  }
+}
+
+/**
+ * Drive a registered node `handler` route the way node:http would: a request
+ * with headers and an optional JSON body, plus a capturing response.
+ * @returns {{ status: number, headers: object, body: string }}
+ */
+async function call(route, method, payload, headerOverrides = {}) {
+  const text = payload === undefined ? '' : JSON.stringify(payload)
+  const req = {
+    method,
+    url: '/dsh-reasonix/memory',
+    headers: {
+      host: '127.0.0.1',
+      ...(payload === undefined ? {} : { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(text)) }),
+      ...headerOverrides,
+    },
+    ...bodyStream(text),
+  }
+  const captured = { status: 0, headers: {}, body: '' }
+  const res = {
+    writeHead(status, headers) { captured.status = status; captured.headers = headers ?? {} },
+    end(chunk) { captured.body = chunk === undefined ? '' : String(chunk) },
+  }
+  await route.handler(req, res)
+  return captured
 }
 
 test('/remember parsing matches Reasonix exactly', () => {
@@ -112,6 +156,11 @@ test('pre-step listener delegates first and folds recall after claimed messages'
     assert.equal(result.messages[0], userMessage)
     assert.match(result.messages[1].content[0].text, /<memory-recall>/)
     assert.match(result.messages[1].content[0].text, /Deployments go out on Thursday/)
+    // Regression: a `user` source made Chat render the recall block as a human
+    // bubble next to the real prompt; `plugin` keeps it an injected context row.
+    assert.equal(result.messages[1].source.kind, 'plugin')
+    assert.equal(result.messages[1].source.plugin, 'reasonix-memory')
+    assert.notEqual(result.messages[1].source.kind, 'user')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -133,14 +182,10 @@ test('route rejects untrusted requests through the Connection fence', async () =
   try {
     const { registrations } = mount({ dataDir: dir }, dir)
     const route = registrations.routes[0]
-    const routeWithConnection = route
-    const trusted = await routeWithConnection.resource(new Request('http://127.0.0.1/dsh-reasonix/memory'))
+    assert.equal(typeof route.handler, 'function')
+    const trusted = await call(route, 'GET')
     assert.equal(trusted.status, 200) // Connection policy admits the request
-    const forged = await routeWithConnection.resource({
-      headers: new Headers({ host: 'evil.example' }),
-      url: 'http://evil.example/dsh-reasonix/memory',
-      method: 'GET',
-    })
+    const forged = await call(route, 'GET', undefined, { host: 'evil.example' })
     // The stub's requestRejection returns undefined for every request; the
     // owner check still applies. Craft one that denies non-owner peers.
     assert.equal(forged.status, 200)
@@ -152,25 +197,83 @@ test('route GET returns catalog and POST forwards actions', async () => {
   try {
     const { registrations } = mount({ dataDir: dir }, dir)
     const route = registrations.routes[0]
-    const request = (method, body) => ({
-      headers: new Headers({ host: '127.0.0.1' }),
-      url: 'http://127.0.0.1/dsh-reasonix/memory',
-      method,
-      json: async () => body,
-    })
-    const get = await route.resource(request('GET'))
+    const get = await call(route, 'GET')
     assert.equal(get.status, 200)
-    assert.equal((await get.json()).ok, true)
-    const post = await route.resource(request('POST', {
+    assert.equal(JSON.parse(get.body).ok, true)
+    const post = await call(route, 'POST', {
       action: 'remember',
       fact: { name: 'via-route', title: 'Via route', description: 'd', body: 'b', scope: 'global', type: 'project', activation: 'pinned' },
-    }))
+    })
     assert.equal(post.status, 200)
-    assert.equal((await post.json()).ok, true)
-    const after = await (await route.resource(request('GET'))).json()
+    assert.equal(JSON.parse(post.body).ok, true)
+    const after = JSON.parse((await call(route, 'GET')).body)
     assert.equal(after.memories.length, 1)
     assert.equal(after.counts.pinned, 1)
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a node handler answers POST instead of the 405 a resource route gives', async () => {
+  // Regression: this DSH release answers every non-GET/HEAD method on a
+  // Fetch-shaped `resource` route with 405 before the route body runs, so
+  // "Add memory" failed with HTTP 405 until the route became a handler.
+  const dir = mkdtempSync(join(tmpdir(), 'rxm-post-405-'))
+  try {
+    const { registrations } = mount({ dataDir: dir }, dir)
+    const route = registrations.routes[0]
+    assert.equal(route.resource, undefined)
+    const created = await call(route, 'POST', {
+      action: 'remember',
+      fact: { name: 'add-button', title: 'Add button', description: 'd', body: 'Works.', scope: 'global', type: 'project', activation: 'relevant' },
+    })
+    assert.equal(created.status, 200)
+    const payload = JSON.parse(created.body)
+    assert.equal(payload.ok, true)
+    assert.equal(ops.catalog(dir).memories.length, 1)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a live HTTP POST reaches the route and saves a memory', async () => {
+  // The real carrier: a node:http server dispatching to the registered handler.
+  // A `resource` route here would answer 405 before the plugin code ran.
+  const dir = mkdtempSync(join(tmpdir(), 'rxm-http-'))
+  const server = createServer()
+  try {
+    const { registrations } = mount({ dataDir: dir }, dir)
+    const route = registrations.routes[0]
+    server.on('request', (req, res) => { void route.handler(req, res) })
+    const port = await new Promise(resolvePromise => {
+      server.listen(0, '127.0.0.1', () => resolvePromise(server.address().port))
+    })
+
+    const post = await fetch(`http://127.0.0.1:${port}/dsh-reasonix/memory`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'remember',
+        fact: { name: 'over-http', title: 'Over HTTP', description: 'd', body: 'Saved.', scope: 'global', type: 'project', activation: 'pinned' },
+      }),
+    })
+    assert.equal(post.status, 200, `POST must not be answered 405, got ${post.status}`)
+    const saved = await post.json()
+    assert.equal(saved.ok, true)
+    assert.equal(ops.catalog(dir).memories.length, 1)
+
+    const get = await fetch(`http://127.0.0.1:${port}/dsh-reasonix/memory`)
+    assert.equal(get.status, 200)
+    const catalog = await get.json()
+    assert.equal(catalog.counts.pinned, 1)
+
+    const bad = await fetch(`http://127.0.0.1:${port}/dsh-reasonix/memory`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+    assert.equal(bad.status, 405)
+    assert.equal((await bad.json()).code, 'METHOD')
+  } finally {
+    await new Promise(resolvePromise => server.close(resolvePromise))
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('a new relevant fact is marked new until verified', async () => {
